@@ -142,6 +142,7 @@ func (app *App) newMux() *http.ServeMux {
 	mux.HandleFunc("GET /qr/{username}/{path...}", app.qrHandler)
 	mux.Handle("POST /upload", app.sameOrigin(app.requireUser(http.HandlerFunc(app.uploadHandler))))
 	mux.Handle("POST /mkdir", app.sameOrigin(app.requireUser(http.HandlerFunc(app.mkdirHandler))))
+	mux.Handle("POST /record", app.sameOrigin(app.requireUser(http.HandlerFunc(app.recordHandler))))
 	mux.HandleFunc("GET /auth/login", app.loginHandler)
 	mux.HandleFunc("GET /auth/callback", app.callbackHandler)
 	mux.Handle("POST /auth/logout", app.sameOrigin(http.HandlerFunc(app.logoutHandler)))

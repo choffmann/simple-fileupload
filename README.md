@@ -20,8 +20,8 @@ no upload form.
 Uploaded files are served from the application's own origin, so responses carry
 `X-Content-Type-Options: nosniff` and a restrictive `Content-Security-Policy`. That
 keeps an uploaded HTML or SVG file from running as first party script against a
-visitor's session. Uploads, folder creation and logout additionally require a
-matching `Origin` header.
+visitor's session. Uploads, recordings, folder creation and logout additionally
+require a matching `Origin` header.
 
 ## Routes
 
@@ -32,6 +32,7 @@ matching `Origin` header.
 | `GET /qr/{username}/{path...}` | QR page, `?format=png` for the image itself |
 | `POST /upload` | multipart upload into your own area, requires a session |
 | `POST /mkdir` | create a folder in your own area, requires a session |
+| `POST /record` | store a WAV voice recording in your own area without overwriting and redirect to its QR page, requires a session |
 | `GET /auth/login`, `GET /auth/callback`, `POST /auth/logout` | OIDC login flow |
 
 ## Configuration
@@ -53,7 +54,8 @@ in one of the required variables aborts the start instead of being guessed.
 The redirect URI to register with the provider is `BASE_URL` plus
 `/auth/callback`. The server always listens on port `8080`. Uploads are limited to
 200 MiB per request, of which 32 MiB are buffered in memory before the rest spills
-into temporary files. Sessions are valid for 12 hours.
+into temporary files. Voice recordings are limited to 32 MiB, which covers the ten
+minutes the recorder allows. Sessions are valid for 12 hours.
 
 ## Running it
 
