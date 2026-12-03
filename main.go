@@ -221,13 +221,16 @@ type BrowseData struct {
 
 type BrowseEntry struct {
 	storage.Entry
-	Href   string
-	QRHref string
+	Href      string
+	QRHref    string
+	SizeLabel string
+	Kind      string
 }
 
 type Breadcrumb struct {
-	Name string
-	Path string
+	Name    string
+	Path    string
+	Current bool
 }
 
 type QRData struct {
@@ -247,6 +250,7 @@ func buildBreadcrumbs(username, p string) []Breadcrumb {
 	crumbs := []Breadcrumb{{Name: username, Path: publicurl.Path(username, "")}}
 
 	if p == "" {
+		crumbs[0].Current = true
 		return crumbs
 	}
 
@@ -257,6 +261,7 @@ func buildBreadcrumbs(username, p string) []Breadcrumb {
 			Path: publicurl.Path(username, strings.Join(parts[:i+1], "/")+"/"),
 		})
 	}
+	crumbs[len(crumbs)-1].Current = true
 	return crumbs
 }
 
@@ -324,6 +329,8 @@ func (app *App) browseHandler(w http.ResponseWriter, r *http.Request) {
 
 	authUser := app.sessions.Username(r)
 
+	sortEntries(entries)
+
 	viewEntries := make([]BrowseEntry, 0, len(entries))
 	for _, e := range entries {
 		sub := currentPathSlash + e.Name
@@ -331,7 +338,13 @@ func (app *App) browseHandler(w http.ResponseWriter, r *http.Request) {
 			sub += "/"
 		}
 		p := publicurl.Path(username, sub)
-		viewEntries = append(viewEntries, BrowseEntry{Entry: e, Href: p, QRHref: "/qr" + p})
+		viewEntries = append(viewEntries, BrowseEntry{
+			Entry:     e,
+			Href:      p,
+			QRHref:    "/qr" + p,
+			SizeLabel: humanSize(e.Size),
+			Kind:      entryKind(e),
+		})
 	}
 
 	data := BrowseData{

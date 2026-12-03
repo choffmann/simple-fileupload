@@ -1,9 +1,10 @@
 {{ define "content" }}
-<div class="breadcrumb">
-  {{ range .Breadcrumbs }}
-    / <a href="{{ .Path }}">{{ .Name }}</a>
+<nav class="breadcrumb" aria-label="Folder path">
+  {{ range $i, $c := .Breadcrumbs }}
+    {{ if $i }}<span class="breadcrumb-sep" aria-hidden="true">/</span>{{ end }}
+    {{ if $c.Current }}<span class="breadcrumb-current" aria-current="page">{{ $c.Name }}</span>{{ else }}<a href="{{ $c.Path }}">{{ $c.Name }}</a>{{ end }}
   {{ end }}
-</div>
+</nav>
 
 {{ if .IsOwner }}
 <div class="actions">
@@ -23,37 +24,44 @@
 {{ template "recorder" . }}
 {{ end }}
 
-<table>
+<table class="listing">
   <thead>
     <tr>
       <th>Name</th>
-      <th>Size</th>
-      <th>Modified</th>
-      <th>QR</th>
+      <th class="col-size">Size</th>
+      <th class="col-modified">Modified</th>
+      <th class="col-qr"><span class="visually-hidden">QR code</span></th>
     </tr>
   </thead>
   <tbody>
     {{ if .HasParent }}
     <tr>
-      <td colspan="4"><span class="icon">&#8624;</span><a href="{{ .ParentHref }}">..</a></td>
+      <td colspan="4"><a class="entry" href="{{ .ParentHref }}"><span class="icon" aria-hidden="true">&#8624;</span>Parent folder</a></td>
     </tr>
     {{ end }}
     {{ range .Entries }}
     <tr>
       <td>
-        {{ if .IsDir }}
-          <span class="icon">&#128193;</span><a href="{{ .Href }}">{{ .Name }}/</a>
-        {{ else }}
-          <span class="icon">&#128196;</span><a href="{{ .Href }}">{{ .Name }}</a>
-        {{ end }}
+        <a class="entry" href="{{ .Href }}">
+          <span class="icon" aria-hidden="true">
+            {{- if eq .Kind "dir" }}&#128193;{{ else if eq .Kind "audio" }}&#127925;{{ else if eq .Kind "image" }}&#128444;&#65039;{{ else if eq .Kind "video" }}&#127916;{{ else if eq .Kind "pdf" }}&#128213;{{ else }}&#128196;{{ end -}}
+          </span>
+          <span class="entry-name">{{ .Name }}{{ if .IsDir }}/{{ end }}</span>
+        </a>
       </td>
-      <td>{{ if not .IsDir }}{{ .Size }}{{ end }}</td>
-      <td>{{ .ModTime.Format "2006-01-02 15:04" }}</td>
-      <td><a class="qr-link" href="{{ .QRHref }}">QR</a></td>
+      <td class="col-size">{{ if not .IsDir }}{{ .SizeLabel }}{{ end }}</td>
+      <td class="col-modified">{{ .ModTime.Format "2006-01-02 15:04" }}</td>
+      <td class="col-qr"><a class="button button-small" href="{{ .QRHref }}" aria-label="QR code for {{ .Name }}">QR code</a></td>
     </tr>
     {{ end }}
     {{ if and (not .Entries) (not .HasParent) }}
-    <tr><td colspan="4">No files yet.</td></tr>
+    <tr>
+      <td colspan="4" class="listing-empty">
+        {{ if .IsOwner }}Nothing here yet. Upload a file, create a folder or record a voice message.{{ else }}This area has no files yet.{{ end }}
+      </td>
+    </tr>
+    {{ else if not .Entries }}
+    <tr><td colspan="4" class="listing-empty">This folder is empty.</td></tr>
     {{ end }}
   </tbody>
 </table>

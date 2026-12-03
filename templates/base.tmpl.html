@@ -14,10 +14,25 @@
     th { border-bottom: 2px solid #ddd; }
     a { color: #0066cc; text-decoration: none; }
     a:hover { text-decoration: underline; }
-    .breadcrumb { margin-bottom: 1rem; }
-    .breadcrumb a { margin: 0 0.25rem; }
-    .qr-link { font-size: 0.85rem; }
-    .icon { margin-right: 0.25rem; }
+    .breadcrumb { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4rem; margin-bottom: 1rem; font-size: 1.05rem; }
+    .breadcrumb-sep { color: #bbb; }
+    .breadcrumb-current { font-weight: 600; }
+    .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .listing { margin-top: 0.5rem; }
+    .listing th { font-size: 0.85rem; font-weight: 600; color: #666; }
+    .listing td { vertical-align: middle; }
+    .listing tbody tr:hover { background: #fafafa; }
+    .listing .col-size, .listing .col-modified { white-space: nowrap; color: #666; font-variant-numeric: tabular-nums; }
+    .listing .col-size { text-align: right; }
+    .listing .col-qr { width: 1%; text-align: right; white-space: nowrap; }
+    .listing .button-small { font-size: 0.8rem; }
+    .entry { display: inline-flex; align-items: baseline; gap: 0.5rem; }
+    .entry-name { overflow-wrap: anywhere; }
+    .listing-empty { padding: 1.5rem 0.5rem; color: #777; }
+    .icon { flex: none; }
+    @media (max-width: 600px) {
+      .listing .col-modified { display: none; }
+    }
     .qr-page { text-align: center; }
     .qr-image { max-width: 100%; height: auto; image-rendering: pixelated; }
     .public-url { display: inline-block; word-break: break-all; background: #f5f5f5; padding: 0.4rem 0.6rem; border-radius: 4px; }
