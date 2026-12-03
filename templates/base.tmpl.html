@@ -73,15 +73,27 @@
     .recorder.is-recording .recorder-icon { border-radius: 3px; transform: scale(0.8); }
     .recorder.is-recording .recorder-button::after { content: ""; position: absolute; inset: -7px; border: 2px solid var(--rec-red); border-radius: 50%; animation: recorder-pulse 1.6s ease-out infinite; }
     @keyframes recorder-pulse { from { opacity: 0.55; transform: scale(0.92); } to { opacity: 0; transform: scale(1.22); } }
-    .recorder-readout { display: grid; gap: 0.45rem; }
+    .recorder-again { display: none; color: #555; }
+    .recorder.has-take .recorder-again { display: inline; }
+    .recorder.has-take .recorder-readout, .recorder.has-take .recorder-live { display: none; }
+    .recorder-readout { flex: none; white-space: nowrap; }
     .recorder-time { font-size: 1.75rem; line-height: 1; font-variant-numeric: tabular-nums; }
     .recorder.is-recording .recorder-time { color: var(--rec-red); }
     .recorder-limit { color: #999; font-variant-numeric: tabular-nums; }
-    .recorder-meter { display: block; width: 10rem; height: 4px; border-radius: 2px; background: var(--rec-line); overflow: hidden; visibility: hidden; }
-    .recorder.is-recording .recorder-meter { visibility: visible; }
-    .recorder-meter span { display: block; height: 100%; background: var(--rec-red); transform: scaleX(0); transform-origin: left; transition: transform 0.08s linear; }
+    .recorder-live { flex: 1; min-width: 0; height: 2.75rem; visibility: hidden; }
+    .recorder.is-recording .recorder-live { visibility: visible; }
     .recorder-review { display: grid; gap: 0.5rem; margin-top: 1.1rem; padding-top: 1.1rem; border-top: 1px solid var(--rec-line); }
-    .recorder-review audio { width: 100%; margin-bottom: 0.4rem; }
+    .recorder-player { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.5rem; padding: 0.6rem 0.8rem; border: 1px solid var(--rec-line); border-radius: 8px; background: #fff; }
+    .recorder-play { flex: none; display: grid; place-items: center; width: 2.5rem; height: 2.5rem; padding: 0; border: 0; border-radius: 50%; background: #0066cc; cursor: pointer; }
+    .recorder-play:hover { background: #0057ad; }
+    .recorder-play:focus-visible { outline: 3px solid #0066cc; outline-offset: 3px; }
+    .recorder-play-icon { width: 0.8rem; height: 0.9rem; margin-left: 0.15rem; background: #fff; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+    .recorder-player.is-playing .recorder-play-icon { margin-left: 0; clip-path: none; background: linear-gradient(90deg, #fff 0 35%, transparent 35% 65%, #fff 65%); }
+    .recorder-wave { position: relative; flex: 1; min-width: 0; height: 2.5rem; border-radius: 4px; }
+    .recorder-wave canvas { display: block; width: 100%; height: 100%; }
+    .recorder-wave input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+    .recorder-wave:focus-within { outline: 3px solid #0066cc; outline-offset: 3px; }
+    .recorder-position { flex: none; color: #555; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
     .recorder-name { font-size: 0.9rem; color: #444; }
     .recorder-field { display: flex; align-items: center; border: 1px solid #c8c8c8; border-radius: 6px; background: #fff; }
     .recorder-field:focus-within { border-color: #0066cc; box-shadow: 0 0 0 3px rgba(0, 102, 204, 0.2); }
@@ -93,7 +105,7 @@
     .recorder-status[data-tone="error"] { color: #b3261e; }
     @media (prefers-reduced-motion: reduce) {
       .recorder.is-recording .recorder-button::after { animation: none; opacity: 0.35; }
-      .recorder-icon, .recorder-meter span, .recorder summary::before { transition: none; }
+      .recorder-icon, .recorder summary::before { transition: none; }
     }
     .site-header { display: flex; justify-content: flex-end; align-items: center; gap: 0.75rem; padding-bottom: 0.75rem; margin-bottom: 1rem; border-bottom: 1px solid #eee; font-size: 0.9rem; }
     .site-header form { margin: 0; }

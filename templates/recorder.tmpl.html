@@ -7,14 +7,25 @@
       <button type="button" id="rec-toggle" class="recorder-button" aria-label="Start recording">
         <span class="recorder-icon" aria-hidden="true"></span>
       </button>
+      <span class="recorder-again">Record again</span>
       <div class="recorder-readout">
-        <div><span id="rec-time" class="recorder-time">00:00</span> <span class="recorder-limit">/ 10:00</span></div>
-        <span class="recorder-meter" aria-hidden="true"><span id="rec-level"></span></span>
+        <span id="rec-time" class="recorder-time">00:00</span> <span class="recorder-limit">/ 10:00</span>
       </div>
+      <canvas id="rec-live" class="recorder-live" aria-hidden="true"></canvas>
     </div>
 
     <div id="rec-review" class="recorder-review" hidden>
-      <audio id="rec-preview" controls></audio>
+      <div id="rec-player" class="recorder-player">
+        <button type="button" id="rec-play" class="recorder-play" aria-label="Play recording">
+          <span class="recorder-play-icon" aria-hidden="true"></span>
+        </button>
+        <div class="recorder-wave">
+          <canvas id="rec-wave" aria-hidden="true"></canvas>
+          <input type="range" id="rec-seek" min="0" max="1000" value="0" aria-label="Playback position">
+        </div>
+        <span id="rec-position" class="recorder-position">0:00 / 0:00</span>
+      </div>
+      <audio id="rec-preview" preload="auto"></audio>
       <label class="recorder-name" for="rec-name">Name</label>
       <div class="recorder-field">
         <input type="text" id="rec-name" maxlength="200" autocomplete="off" spellcheck="false">
@@ -34,6 +45,9 @@
   (function () {
     var MAX_SECONDS = 600;
     var TARGET_RATE = 22050;
+    var BAR_WIDTH = 3;
+    var BAR_GAP = 2;
+    var LEVEL_RESOLUTION = 800;
 
     var root = document.getElementById("recorder");
     if (!root) {
@@ -50,7 +64,12 @@
     var saveButton = document.getElementById("rec-save");
     var discardButton = document.getElementById("rec-discard");
     var status = document.getElementById("rec-status");
-    var level = document.getElementById("rec-level");
+    var live = document.getElementById("rec-live");
+    var player = document.getElementById("rec-player");
+    var playButton = document.getElementById("rec-play");
+    var wave = document.getElementById("rec-wave");
+    var seek = document.getElementById("rec-seek");
+    var position = document.getElementById("rec-position");
 
     // getUserMedia only exists in secure contexts, i.e. https or localhost
     if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -62,6 +81,8 @@
     var recording = null;
     var wav = null;
     var previewURL = null;
+    var take = null;
+    var frame = null;
 
     function pad(n) {
       return (n < 10 ? "0" : "") + n;
@@ -83,7 +104,87 @@
     function setRecording(active) {
       root.classList.toggle("is-recording", active);
       toggle.setAttribute("aria-label", active ? "Stop recording" : "Start recording");
-      level.style.transform = "scaleX(0)";
+    }
+
+    // sqrt keeps quiet speech visible without loud speech pinning every bar
+    function levelOf(samples, from, to) {
+      var sum = 0;
+      for (var i = from; i < to; i++) {
+        sum += samples[i] * samples[i];
+      }
+      return to > from ? Math.min(1, Math.sqrt(Math.sqrt(sum / (to - from))) * 1.6) : 0;
+    }
+
+    function levelsOf(samples, count) {
+      var levels = [];
+      var size = samples.length / count;
+      for (var i = 0; i < count; i++) {
+        levels.push(levelOf(samples, Math.floor(i * size), Math.floor((i + 1) * size)));
+      }
+      return levels;
+    }
+
+    function fitLevels(levels, count) {
+      if (levels.length <= count) {
+        return levels;
+      }
+      var out = [];
+      var size = levels.length / count;
+      for (var i = 0; i < count; i++) {
+        var peak = 0;
+        for (var j = Math.floor(i * size); j < Math.floor((i + 1) * size); j++) {
+          peak = Math.max(peak, levels[j]);
+        }
+        out.push(peak);
+      }
+      return out;
+    }
+
+    function drawBars(canvas, levels, playedFraction, color, playedColor) {
+      var width = canvas.clientWidth;
+      var height = canvas.clientHeight;
+      if (!width || !height) {
+        return;
+      }
+      var ratio = window.devicePixelRatio || 1;
+      if (canvas.width !== Math.round(width * ratio)) {
+        canvas.width = Math.round(width * ratio);
+        canvas.height = Math.round(height * ratio);
+      }
+      var g = canvas.getContext("2d");
+      g.setTransform(ratio, 0, 0, ratio, 0, 0);
+      g.clearRect(0, 0, width, height);
+
+      var step = BAR_WIDTH + BAR_GAP;
+      var count = Math.floor(width / step);
+      var shown = levels.slice(Math.max(0, levels.length - count));
+      for (var i = 0; i < shown.length; i++) {
+        var barHeight = Math.max(2, shown[i] * height);
+        g.fillStyle = (i + 0.5) / shown.length < playedFraction ? playedColor : color;
+        g.fillRect(i * step, (height - barHeight) / 2, BAR_WIDTH, barHeight);
+      }
+    }
+
+    function formatPosition(seconds) {
+      var s = Math.floor(seconds);
+      return Math.floor(s / 60) + ":" + pad(s % 60);
+    }
+
+    function renderPlayer() {
+      if (!take) {
+        return;
+      }
+      var current = Math.min(preview.currentTime || 0, take.duration);
+      var fraction = take.duration ? current / take.duration : 0;
+      var count = Math.floor(wave.clientWidth / (BAR_WIDTH + BAR_GAP));
+      drawBars(wave, fitLevels(take.levels, count), fraction, "#c5cfdb", "#0066cc");
+      seek.value = Math.round(fraction * 1000);
+      position.textContent = formatPosition(current) + " / " + formatPosition(take.duration);
+    }
+
+    function animatePlayer() {
+      renderPlayer();
+      frame = preview.paused ? null : requestAnimationFrame(animatePlayer);
     }
 
     function defaultName() {
@@ -156,8 +257,12 @@
       }
       previewURL = null;
       wav = null;
+      take = null;
+      preview.pause();
       preview.removeAttribute("src");
       review.hidden = true;
+      root.classList.remove("has-take");
+      toggle.setAttribute("aria-label", "Start recording");
       setStatus("");
       showTime(0);
     }
@@ -177,15 +282,15 @@
         // separately served module file
         var processor = ctx.createScriptProcessor(4096, 1, 1);
         var chunks = [];
+        var liveLevels = [];
         processor.onaudioprocess = function (e) {
           var samples = e.inputBuffer.getChannelData(0);
           chunks.push(new Float32Array(samples));
-          var sum = 0;
-          for (var i = 0; i < samples.length; i++) {
-            sum += samples[i] * samples[i];
+          liveLevels.push(levelOf(samples, 0, samples.length));
+          if (liveLevels.length > 400) {
+            liveLevels.shift();
           }
-          // speech sits around 0.05 to 0.2 rms, scaled so it fills most of the bar
-          level.style.transform = "scaleX(" + Math.min(1, Math.sqrt(sum / samples.length) * 5) + ")";
+          drawBars(live, liveLevels, 0, "#d42a20", "#d42a20");
         };
         source.connect(processor);
         // chrome only fires onaudioprocess for a node connected to the output
@@ -236,13 +341,18 @@
       }
 
       var outRate = Math.min(rate, TARGET_RATE);
-      wav = encodeWAV(downsample(samples, rate, outRate), outRate);
+      var pcm = downsample(samples, rate, outRate);
+      wav = encodeWAV(pcm, outRate);
+      take = { duration: pcm.length / outRate, levels: levelsOf(pcm, Math.min(LEVEL_RESOLUTION, pcm.length)) };
       previewURL = URL.createObjectURL(wav);
       preview.src = previewURL;
       if (!nameInput.value) {
         nameInput.value = defaultName();
       }
+      root.classList.add("has-take");
+      toggle.setAttribute("aria-label", "Record again");
       review.hidden = false;
+      renderPlayer();
     }
 
     function save() {
@@ -287,6 +397,35 @@
       }
     });
     saveButton.addEventListener("click", save);
+    playButton.addEventListener("click", function () {
+      if (preview.paused) {
+        if (preview.currentTime >= take.duration - 0.05) {
+          preview.currentTime = 0;
+        }
+        preview.play();
+      } else {
+        preview.pause();
+      }
+    });
+    preview.addEventListener("play", function () {
+      player.classList.add("is-playing");
+      playButton.setAttribute("aria-label", "Pause recording");
+      if (!frame) {
+        animatePlayer();
+      }
+    });
+    preview.addEventListener("pause", function () {
+      player.classList.remove("is-playing");
+      playButton.setAttribute("aria-label", "Play recording");
+      renderPlayer();
+    });
+    seek.addEventListener("input", function () {
+      if (take) {
+        preview.currentTime = seek.value / 1000 * take.duration;
+        renderPlayer();
+      }
+    });
+    window.addEventListener("resize", renderPlayer);
     root.addEventListener("toggle", function () {
       if (!root.open && recording) {
         stop();
