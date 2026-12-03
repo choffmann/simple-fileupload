@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.2](https://github.com/choffmann/simple-fileupload/compare/v1.1.1...v1.1.2) (2026-12-03)
+
+
+### Bug Fixes
+
+* **docker:** build with go 1.26 to match go.mod ([c773c36](https://github.com/choffmann/simple-fileupload/commit/c773c361525433e9fbdf5253128097f245344957))
+
 ## [1.1.1](https://github.com/choffmann/simple-fileupload/compare/v1.1.0...v1.1.1) (2026-12-03)
 
 
