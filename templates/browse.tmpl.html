@@ -7,16 +7,16 @@
 
 {{ if .IsOwner }}
 <div class="actions">
-  <form method="post" action="/upload" enctype="multipart/form-data">
+  <form class="action-group" method="post" action="/upload" enctype="multipart/form-data">
     <input type="hidden" name="dir" value="{{ .CurrentPath }}" />
-    <input type="file" name="file" multiple required />
-    <button type="submit">Upload</button>
+    <input type="file" name="file" multiple required class="file-input" aria-label="Files to upload" />
+    <button type="submit" class="button button-primary">Upload</button>
   </form>
 
-  <form method="post" action="/mkdir">
+  <form class="action-group" method="post" action="/mkdir">
     <input type="hidden" name="dir" value="{{ .CurrentPath }}" />
-    <input type="text" name="name" placeholder="New folder" required />
-    <button type="submit">Create</button>
+    <input type="text" name="name" placeholder="New folder" required class="text-input" aria-label="New folder name" />
+    <button type="submit" class="button">Create folder</button>
   </form>
 </div>
 

@@ -22,12 +22,64 @@
     .qr-image { max-width: 100%; height: auto; image-rendering: pixelated; }
     .public-url { display: inline-block; word-break: break-all; background: #f5f5f5; padding: 0.4rem 0.6rem; border-radius: 4px; }
     .qr-actions { display: flex; gap: 1rem; justify-content: center; align-items: center; }
-    .recorder { margin: 1rem 0; padding: 0.75rem; border: 1px solid #eee; border-radius: 4px; }
-    .recorder h2 { font-size: 1rem; margin: 0 0 0.5rem; }
-    .recorder-controls, .recorder-review { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-bottom: 0.5rem; }
-    /* the flex rule above would otherwise override the hidden attribute */
+    .button { padding: 0.45rem 0.9rem; border: 1px solid #c8c8c8; border-radius: 6px; background: #fff; color: #333; font: inherit; line-height: 1.2; cursor: pointer; }
+    .button:hover:not(:disabled) { background: #f2f2f2; }
+    .button:disabled { opacity: 0.6; cursor: default; }
+    .button-primary { border-color: #0066cc; background: #0066cc; color: #fff; }
+    .button-primary:hover:not(:disabled) { background: #0057ad; }
+    a.button { display: inline-block; text-decoration: none; }
+    .button-small { padding: 0.3rem 0.7rem; font-size: 0.85rem; }
+    .button:focus-visible, .file-input:focus-visible { outline: 3px solid #0066cc; outline-offset: 2px; }
+    .text-input { padding: 0.45rem 0.65rem; border: 1px solid #c8c8c8; border-radius: 6px; background: #fff; font: inherit; line-height: 1.2; }
+    .text-input:focus { border-color: #0066cc; box-shadow: 0 0 0 3px rgba(0, 102, 204, 0.2); outline: none; }
+    .file-input { max-width: 100%; color: #666; font: inherit; font-size: 0.9rem; }
+    .file-input::file-selector-button { margin-right: 0.65rem; padding: 0.45rem 0.9rem; border: 1px solid #c8c8c8; border-radius: 6px; background: #fff; color: #333; font: inherit; cursor: pointer; }
+    .file-input::file-selector-button:hover { background: #f2f2f2; }
+    .actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1.5rem; }
+    .action-group { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0; }
+    .action-group .text-input { flex: 1 1 10rem; min-width: 0; }
+    .recorder { --rec-red: #d42a20; --rec-line: #e2e2e2; margin: 1.25rem 0 1.5rem; border: 1px solid var(--rec-line); border-radius: 10px; background: #fbfbfb; }
+    .recorder summary { display: flex; align-items: center; gap: 0.55rem; padding: 0.7rem 1rem; font-weight: 600; cursor: pointer; list-style: none; border-radius: 10px; }
+    .recorder summary::-webkit-details-marker { display: none; }
+    .recorder summary::before { content: ""; width: 0.45rem; height: 0.45rem; border-right: 2px solid #888; border-bottom: 2px solid #888; transform: rotate(-45deg); transition: transform 0.15s; }
+    .recorder[open] summary::before { transform: rotate(45deg); }
+    .recorder summary:hover { background: #f3f3f3; }
+    .recorder[open] summary { border-radius: 10px 10px 0 0; }
+    .recorder summary:focus-visible { outline: 3px solid #0066cc; outline-offset: 2px; }
+    .recorder-body { padding: 0.4rem 1.25rem 1.25rem; }
+    /* the flex and grid rules below would otherwise override the hidden attribute */
     .recorder [hidden] { display: none; }
-    .recorder-time { font-variant-numeric: tabular-nums; }
+    .recorder-controls { display: flex; align-items: center; gap: 1rem; }
+    .recorder-button { position: relative; flex: none; display: grid; place-items: center; width: 3.5rem; height: 3.5rem; padding: 0; border: 2px solid #cfcfcf; border-radius: 50%; background: #fff; cursor: pointer; transition: border-color 0.15s; }
+    .recorder-button:hover, .recorder.is-recording .recorder-button { border-color: var(--rec-red); }
+    .recorder-button:focus-visible { outline: 3px solid #0066cc; outline-offset: 3px; }
+    .recorder-button:disabled { opacity: 0.5; cursor: default; }
+    .recorder-icon { width: 1.3rem; height: 1.3rem; border-radius: 50%; background: var(--rec-red); transition: border-radius 0.15s, transform 0.15s; }
+    .recorder.is-recording .recorder-icon { border-radius: 3px; transform: scale(0.8); }
+    .recorder.is-recording .recorder-button::after { content: ""; position: absolute; inset: -7px; border: 2px solid var(--rec-red); border-radius: 50%; animation: recorder-pulse 1.6s ease-out infinite; }
+    @keyframes recorder-pulse { from { opacity: 0.55; transform: scale(0.92); } to { opacity: 0; transform: scale(1.22); } }
+    .recorder-readout { display: grid; gap: 0.45rem; }
+    .recorder-time { font-size: 1.75rem; line-height: 1; font-variant-numeric: tabular-nums; }
+    .recorder.is-recording .recorder-time { color: var(--rec-red); }
+    .recorder-limit { color: #999; font-variant-numeric: tabular-nums; }
+    .recorder-meter { display: block; width: 10rem; height: 4px; border-radius: 2px; background: var(--rec-line); overflow: hidden; visibility: hidden; }
+    .recorder.is-recording .recorder-meter { visibility: visible; }
+    .recorder-meter span { display: block; height: 100%; background: var(--rec-red); transform: scaleX(0); transform-origin: left; transition: transform 0.08s linear; }
+    .recorder-review { display: grid; gap: 0.5rem; margin-top: 1.1rem; padding-top: 1.1rem; border-top: 1px solid var(--rec-line); }
+    .recorder-review audio { width: 100%; margin-bottom: 0.4rem; }
+    .recorder-name { font-size: 0.9rem; color: #444; }
+    .recorder-field { display: flex; align-items: center; border: 1px solid #c8c8c8; border-radius: 6px; background: #fff; }
+    .recorder-field:focus-within { border-color: #0066cc; box-shadow: 0 0 0 3px rgba(0, 102, 204, 0.2); }
+    .recorder-field input { flex: 1; min-width: 0; padding: 0.5rem 0.65rem; border: 0; background: transparent; font: inherit; outline: none; }
+    .recorder-field span { padding-right: 0.65rem; color: #999; }
+    .recorder-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; margin-top: 0.4rem; }
+    .recorder-status { margin: 0.9rem 0 0; font-size: 0.9rem; color: #555; }
+    .recorder-status:empty { display: none; }
+    .recorder-status[data-tone="error"] { color: #b3261e; }
+    @media (prefers-reduced-motion: reduce) {
+      .recorder.is-recording .recorder-button::after { animation: none; opacity: 0.35; }
+      .recorder-icon, .recorder-meter span, .recorder summary::before { transition: none; }
+    }
     .site-header { display: flex; justify-content: flex-end; align-items: center; gap: 0.75rem; padding-bottom: 0.75rem; margin-bottom: 1rem; border-bottom: 1px solid #eee; font-size: 0.9rem; }
     .site-header form { margin: 0; }
     .site-footer { position: fixed; inset: auto 0 0 0; padding: 0.5rem 1rem; background: #fff; border-top: 1px solid #eee; text-align: center; font-size: 0.8rem; color: #888; }
@@ -38,7 +90,7 @@
   <header class="site-header">
     {{ if .Username }}
     <span>Signed in as <strong>{{ .Username }}</strong></span>
-    <form method="post" action="/auth/logout"><button type="submit">Sign out</button></form>
+    <form method="post" action="/auth/logout"><button type="submit" class="button button-small">Sign out</button></form>
     {{ else }}
     <a href="/auth/login">Sign in</a>
     {{ end }}

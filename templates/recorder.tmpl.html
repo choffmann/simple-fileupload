@@ -1,21 +1,34 @@
 {{ define "recorder" }}
-<section id="recorder" class="recorder" data-dir="{{ .CurrentPath }}" hidden>
-  <h2>Voice recording</h2>
+<details id="recorder" class="recorder" data-dir="{{ .CurrentPath }}" hidden>
+  <summary>Voice recording</summary>
 
-  <div class="recorder-controls">
-    <button type="button" id="rec-toggle">Record</button>
-    <span id="rec-time" class="recorder-time">00:00 / 10:00</span>
+  <div class="recorder-body">
+    <div class="recorder-controls">
+      <button type="button" id="rec-toggle" class="recorder-button" aria-label="Start recording">
+        <span class="recorder-icon" aria-hidden="true"></span>
+      </button>
+      <div class="recorder-readout">
+        <div><span id="rec-time" class="recorder-time">00:00</span> <span class="recorder-limit">/ 10:00</span></div>
+        <span class="recorder-meter" aria-hidden="true"><span id="rec-level"></span></span>
+      </div>
+    </div>
+
+    <div id="rec-review" class="recorder-review" hidden>
+      <audio id="rec-preview" controls></audio>
+      <label class="recorder-name" for="rec-name">Name</label>
+      <div class="recorder-field">
+        <input type="text" id="rec-name" maxlength="200" autocomplete="off" spellcheck="false">
+        <span aria-hidden="true">.wav</span>
+      </div>
+      <div class="recorder-actions">
+        <button type="button" id="rec-discard" class="button">Discard</button>
+        <button type="button" id="rec-save" class="button button-primary">Save and show QR code</button>
+      </div>
+    </div>
+
+    <p id="rec-status" class="recorder-status" role="status"></p>
   </div>
-
-  <div id="rec-review" class="recorder-review" hidden>
-    <audio id="rec-preview" controls></audio>
-    <label>Name <input type="text" id="rec-name" maxlength="200"></label><span>.wav</span>
-    <button type="button" id="rec-save">Save</button>
-    <button type="button" id="rec-discard">Discard</button>
-  </div>
-
-  <p id="rec-status" role="status"></p>
-</section>
+</details>
 
 <script>
   (function () {
@@ -37,11 +50,12 @@
     var saveButton = document.getElementById("rec-save");
     var discardButton = document.getElementById("rec-discard");
     var status = document.getElementById("rec-status");
+    var level = document.getElementById("rec-level");
 
     // getUserMedia only exists in secure contexts, i.e. https or localhost
     if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       controls.hidden = true;
-      status.textContent = "Recording needs HTTPS.";
+      setStatus("Recording needs a secure connection. Open this page over HTTPS to use the microphone.", "error");
       return;
     }
 
@@ -58,7 +72,18 @@
     }
 
     function showTime(seconds) {
-      time.textContent = formatTime(seconds) + " / " + formatTime(MAX_SECONDS);
+      time.textContent = formatTime(seconds);
+    }
+
+    function setStatus(text, tone) {
+      status.textContent = text;
+      status.dataset.tone = tone || "";
+    }
+
+    function setRecording(active) {
+      root.classList.toggle("is-recording", active);
+      toggle.setAttribute("aria-label", active ? "Stop recording" : "Start recording");
+      level.style.transform = "scaleX(0)";
     }
 
     function defaultName() {
@@ -133,7 +158,7 @@
       wav = null;
       preview.removeAttribute("src");
       review.hidden = true;
-      status.textContent = "";
+      setStatus("");
       showTime(0);
     }
 
@@ -153,7 +178,14 @@
         var processor = ctx.createScriptProcessor(4096, 1, 1);
         var chunks = [];
         processor.onaudioprocess = function (e) {
-          chunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+          var samples = e.inputBuffer.getChannelData(0);
+          chunks.push(new Float32Array(samples));
+          var sum = 0;
+          for (var i = 0; i < samples.length; i++) {
+            sum += samples[i] * samples[i];
+          }
+          // speech sits around 0.05 to 0.2 rms, scaled so it fills most of the bar
+          level.style.transform = "scaleX(" + Math.min(1, Math.sqrt(sum / samples.length) * 5) + ")";
         };
         source.connect(processor);
         // chrome only fires onaudioprocess for a node connected to the output
@@ -176,12 +208,12 @@
           }, 250)
         };
 
-        toggle.textContent = "Stop";
+        setRecording(true);
         toggle.disabled = false;
       }, function () {
         ctx.close();
         toggle.disabled = false;
-        status.textContent = "Microphone access was denied.";
+        setStatus("Microphone access was denied. Allow it in the browser's site settings and try again.", "error");
       });
     }
 
@@ -195,11 +227,11 @@
       r.stream.getTracks().forEach(function (t) { t.stop(); });
       var rate = r.ctx.sampleRate;
       r.ctx.close();
-      toggle.textContent = "Record";
+      setRecording(false);
 
       var samples = merge(r.chunks);
       if (samples.length === 0) {
-        status.textContent = "Nothing was recorded.";
+        setStatus("Nothing was recorded. Check that the right microphone is selected.", "error");
         return;
       }
 
@@ -219,7 +251,8 @@
       }
       saveButton.disabled = true;
       discardButton.disabled = true;
-      status.textContent = "Saving…";
+      toggle.disabled = true;
+      setStatus("Saving…");
 
       var form = new FormData();
       form.append("dir", root.dataset.dir);
@@ -238,8 +271,9 @@
         // a TypeError here means the request never got an answer, e.g. no
         // network or an expired session bouncing to the identity provider
         var message = err && !(err instanceof TypeError) && err.message;
-        status.textContent = message ||
-          "Saving failed. Check your connection, or sign in again in a new tab, then press Save again.";
+        setStatus(message ||
+          "Saving failed. Check your connection, or sign in again in a new tab, then save again.", "error");
+        toggle.disabled = false;
         saveButton.disabled = false;
         discardButton.disabled = false;
       });
@@ -253,6 +287,11 @@
       }
     });
     saveButton.addEventListener("click", save);
+    root.addEventListener("toggle", function () {
+      if (!root.open && recording) {
+        stop();
+      }
+    });
     discardButton.addEventListener("click", function () {
       nameInput.value = "";
       discard();
