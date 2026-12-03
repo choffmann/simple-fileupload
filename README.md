@@ -5,8 +5,9 @@ their own area, signs in through an OIDC provider and uploads into that area.
 Browsing and downloading needs no login at all, so a link or a scanned QR code is
 enough for anyone to get at the files.
 
-The whole thing is a single Go binary with embedded templates, no database and no
-client side JavaScript. Files live on disk under `UPLOAD_DIR/<username>`, which is
+The whole thing is a single Go binary with embedded templates and no database.
+JavaScript is only used for small conveniences and the voice recorder, everything
+else works without it. Files live on disk under `UPLOAD_DIR/<username>`, which is
 also what the public URLs mirror.
 
 ## Features
@@ -16,6 +17,14 @@ into it. From there they can upload several files in one go, create folders and
 generate a QR code for any file or folder. Visitors without a session see the same
 directory listing, follow the same links and get the same QR pages, they just have
 no upload form.
+
+Owners can also record a voice message straight in the browser, for example a text
+to read aloud for a worksheet. The recording is stored as a WAV file (mono, 16 bit,
+22.05 kHz, at most ten minutes) in the current folder, because WAV plays on practically every
+phone and tablet, older iPads included. Saving leads directly to the QR page of the
+new file. An existing file is never replaced, a clashing name gets `-2`, `-3` and so
+on. Browsers only grant microphone access over HTTPS or on `localhost`, so a
+deployment served over plain HTTP shows a hint instead of the recorder.
 
 Uploaded files are served from the application's own origin, so responses carry
 `X-Content-Type-Options: nosniff` and a restrictive `Content-Security-Policy`. That

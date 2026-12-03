@@ -28,13 +28,14 @@ import (
 var templateFS embed.FS
 
 var indexTemplate = parseTemplate("templates/index.tmpl.html")
-var browseTemplate = parseTemplate("templates/browse.tmpl.html")
+var browseTemplate = parseTemplate("templates/browse.tmpl.html", "templates/recorder.tmpl.html")
 var qrTemplate = parseTemplate("templates/qr.tmpl.html")
 
-func parseTemplate(page string) *template.Template {
+func parseTemplate(page string, partials ...string) *template.Template {
+	files := append([]string{"templates/base.tmpl.html", page}, partials...)
 	return template.Must(template.New(path.Base(page)).
 		Funcs(template.FuncMap{"buildInfo": buildInfo}).
-		ParseFS(templateFS, "templates/base.tmpl.html", page))
+		ParseFS(templateFS, files...))
 }
 
 // set via -ldflags at image build time

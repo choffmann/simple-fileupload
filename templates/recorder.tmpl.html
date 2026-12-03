@@ -1,0 +1,261 @@
+{{ define "recorder" }}
+<section id="recorder" class="recorder" data-dir="{{ .CurrentPath }}" hidden>
+  <h2>Voice recording</h2>
+
+  <div class="recorder-controls">
+    <button type="button" id="rec-toggle">Record</button>
+    <span id="rec-time" class="recorder-time">00:00 / 10:00</span>
+  </div>
+
+  <div id="rec-review" class="recorder-review" hidden>
+    <audio id="rec-preview" controls></audio>
+    <label>Name <input type="text" id="rec-name" maxlength="200"></label><span>.wav</span>
+    <button type="button" id="rec-save">Save</button>
+    <button type="button" id="rec-discard">Discard</button>
+  </div>
+
+  <p id="rec-status" role="status"></p>
+</section>
+
+<script>
+  (function () {
+    var MAX_SECONDS = 600;
+    var TARGET_RATE = 22050;
+
+    var root = document.getElementById("recorder");
+    if (!root) {
+      return;
+    }
+    root.hidden = false;
+
+    var controls = root.querySelector(".recorder-controls");
+    var toggle = document.getElementById("rec-toggle");
+    var time = document.getElementById("rec-time");
+    var review = document.getElementById("rec-review");
+    var preview = document.getElementById("rec-preview");
+    var nameInput = document.getElementById("rec-name");
+    var saveButton = document.getElementById("rec-save");
+    var discardButton = document.getElementById("rec-discard");
+    var status = document.getElementById("rec-status");
+
+    // getUserMedia only exists in secure contexts, i.e. https or localhost
+    if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      controls.hidden = true;
+      status.textContent = "Recording needs HTTPS.";
+      return;
+    }
+
+    var recording = null;
+    var wav = null;
+    var previewURL = null;
+
+    function pad(n) {
+      return (n < 10 ? "0" : "") + n;
+    }
+
+    function formatTime(seconds) {
+      return pad(Math.floor(seconds / 60)) + ":" + pad(Math.floor(seconds % 60));
+    }
+
+    function showTime(seconds) {
+      time.textContent = formatTime(seconds) + " / " + formatTime(MAX_SECONDS);
+    }
+
+    function defaultName() {
+      var d = new Date();
+      return "recording-" + d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) +
+        "-" + pad(d.getHours()) + pad(d.getMinutes());
+    }
+
+    function merge(chunks) {
+      var length = 0;
+      chunks.forEach(function (c) { length += c.length; });
+      var out = new Float32Array(length);
+      var offset = 0;
+      chunks.forEach(function (c) {
+        out.set(c, offset);
+        offset += c.length;
+      });
+      return out;
+    }
+
+    // averages each source window, which also acts as a crude low pass filter
+    function downsample(input, fromRate, toRate) {
+      if (toRate >= fromRate) {
+        return input;
+      }
+      var ratio = fromRate / toRate;
+      var out = new Float32Array(Math.floor(input.length / ratio));
+      for (var i = 0; i < out.length; i++) {
+        var start = Math.floor(i * ratio);
+        var end = Math.min(Math.floor((i + 1) * ratio), input.length);
+        var sum = 0;
+        for (var j = start; j < end; j++) {
+          sum += input[j];
+        }
+        out[i] = end > start ? sum / (end - start) : 0;
+      }
+      return out;
+    }
+
+    function encodeWAV(samples, rate) {
+      var view = new DataView(new ArrayBuffer(44 + samples.length * 2));
+      function writeString(offset, s) {
+        for (var i = 0; i < s.length; i++) {
+          view.setUint8(offset + i, s.charCodeAt(i));
+        }
+      }
+      writeString(0, "RIFF");
+      view.setUint32(4, 36 + samples.length * 2, true);
+      writeString(8, "WAVE");
+      writeString(12, "fmt ");
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, 1, true);
+      view.setUint32(24, rate, true);
+      view.setUint32(28, rate * 2, true);
+      view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true);
+      writeString(36, "data");
+      view.setUint32(40, samples.length * 2, true);
+      for (var i = 0, offset = 44; i < samples.length; i++, offset += 2) {
+        var s = Math.max(-1, Math.min(1, samples[i]));
+        view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+      }
+      return new Blob([view], { type: "audio/wav" });
+    }
+
+    function discard() {
+      if (previewURL) {
+        URL.revokeObjectURL(previewURL);
+      }
+      previewURL = null;
+      wav = null;
+      preview.removeAttribute("src");
+      review.hidden = true;
+      status.textContent = "";
+      showTime(0);
+    }
+
+    function start() {
+      discard();
+
+      // Safari only lets an AudioContext run when it is created inside the click
+      var ctx = new (window.AudioContext || window.webkitAudioContext)();
+      toggle.disabled = true;
+
+      navigator.mediaDevices.getUserMedia({
+        audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true }
+      }).then(function (stream) {
+        var source = ctx.createMediaStreamSource(stream);
+        // ScriptProcessorNode is deprecated, but an AudioWorklet would need a
+        // separately served module file
+        var processor = ctx.createScriptProcessor(4096, 1, 1);
+        var chunks = [];
+        processor.onaudioprocess = function (e) {
+          chunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+        };
+        source.connect(processor);
+        // chrome only fires onaudioprocess for a node connected to the output
+        processor.connect(ctx.destination);
+        ctx.resume();
+
+        var startedAt = Date.now();
+        recording = {
+          ctx: ctx,
+          stream: stream,
+          source: source,
+          processor: processor,
+          chunks: chunks,
+          timer: setInterval(function () {
+            var elapsed = (Date.now() - startedAt) / 1000;
+            showTime(Math.min(elapsed, MAX_SECONDS));
+            if (elapsed >= MAX_SECONDS) {
+              stop();
+            }
+          }, 250)
+        };
+
+        toggle.textContent = "Stop";
+        toggle.disabled = false;
+      }, function () {
+        ctx.close();
+        toggle.disabled = false;
+        status.textContent = "Microphone access was denied.";
+      });
+    }
+
+    function stop() {
+      var r = recording;
+      recording = null;
+      clearInterval(r.timer);
+      r.processor.disconnect();
+      r.source.disconnect();
+      // stopping the tracks releases the microphone and its indicator on iOS
+      r.stream.getTracks().forEach(function (t) { t.stop(); });
+      var rate = r.ctx.sampleRate;
+      r.ctx.close();
+      toggle.textContent = "Record";
+
+      var samples = merge(r.chunks);
+      if (samples.length === 0) {
+        status.textContent = "Nothing was recorded.";
+        return;
+      }
+
+      var outRate = Math.min(rate, TARGET_RATE);
+      wav = encodeWAV(downsample(samples, rate, outRate), outRate);
+      previewURL = URL.createObjectURL(wav);
+      preview.src = previewURL;
+      if (!nameInput.value) {
+        nameInput.value = defaultName();
+      }
+      review.hidden = false;
+    }
+
+    function save() {
+      if (!wav) {
+        return;
+      }
+      saveButton.disabled = true;
+      discardButton.disabled = true;
+      status.textContent = "Saving…";
+
+      var form = new FormData();
+      form.append("dir", root.dataset.dir);
+      form.append("name", nameInput.value);
+      form.append("file", wav, "recording.wav");
+
+      fetch("/record", { method: "POST", body: form, credentials: "same-origin" }).then(function (res) {
+        if (res.ok && res.redirected) {
+          window.location.href = res.url;
+          return;
+        }
+        return res.text().then(function (text) {
+          throw { message: text.trim() };
+        });
+      }).catch(function (err) {
+        // a TypeError here means the request never got an answer, e.g. no
+        // network or an expired session bouncing to the identity provider
+        var message = err && !(err instanceof TypeError) && err.message;
+        status.textContent = message || "Saving failed, please try again.";
+        saveButton.disabled = false;
+        discardButton.disabled = false;
+      });
+    }
+
+    toggle.addEventListener("click", function () {
+      if (recording) {
+        stop();
+      } else {
+        start();
+      }
+    });
+    saveButton.addEventListener("click", save);
+    discardButton.addEventListener("click", function () {
+      nameInput.value = "";
+      discard();
+    });
+  })();
+</script>
+{{ end }}

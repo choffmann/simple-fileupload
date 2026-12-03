@@ -286,6 +286,9 @@ func TestBrowseShowsUploadFormOnlyToTheOwner(t *testing.T) {
 		if !strings.Contains(rec.Body.String(), `type="file" name="file" multiple`) {
 			t.Error("the upload form does not allow picking several files")
 		}
+		if !strings.Contains(rec.Body.String(), `id="recorder"`) {
+			t.Error("the owner does not see the recorder")
+		}
 	})
 
 	t.Run("a stranger does not", func(t *testing.T) {
@@ -297,6 +300,9 @@ func TestBrowseShowsUploadFormOnlyToTheOwner(t *testing.T) {
 
 		if strings.Contains(rec.Body.String(), `action="/upload"`) {
 			t.Error("a stranger sees the upload form")
+		}
+		if strings.Contains(rec.Body.String(), `id="recorder"`) {
+			t.Error("a stranger sees the recorder")
 		}
 	})
 }
