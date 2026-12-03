@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.1](https://github.com/choffmann/simple-fileupload/compare/v1.1.0...v1.1.1) (2026-12-03)
+
+
+### Bug Fixes
+
+* let directly opened audio and video files play ([e13a2e3](https://github.com/choffmann/simple-fileupload/commit/e13a2e3eacd95b588f140c399f522b17e08adfb2))
+
 ## [1.1.0](https://github.com/choffmann/simple-fileupload/compare/v1.0.0...v1.1.0) (2026-08-22)
 
 
