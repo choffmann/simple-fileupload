@@ -1,5 +1,24 @@
 # Changelog
 
+## [1.2.0](https://github.com/choffmann/simple-fileupload/compare/v1.1.2...v1.2.0) (2026-12-03)
+
+
+### Features
+
+* add an endpoint that stores voice recordings ([ae18d1e](https://github.com/choffmann/simple-fileupload/commit/ae18d1e4ce3f33760d29797d4990d3407082de46))
+* collapse the recorder and give the controls a consistent style ([125ba33](https://github.com/choffmann/simple-fileupload/commit/125ba33966fcd36a5c40b6b6e318fc6c9472830c))
+* make the file listing easier to scan ([c080c2c](https://github.com/choffmann/simple-fileupload/commit/c080c2c311a3d3df832f38faa05f557ecfdf2943))
+* record voice messages in the browser ([ecb9a0a](https://github.com/choffmann/simple-fileupload/commit/ecb9a0a75a724f79f52fc1a109c044bd781c411a))
+* show a live waveform and a matching preview player in the recorder ([ad51cf7](https://github.com/choffmann/simple-fileupload/commit/ad51cf70443dfc495e43ed7bae223acf0cf76150))
+* **storage:** save files without overwriting existing ones ([8a7981e](https://github.com/choffmann/simple-fileupload/commit/8a7981e1b6ef52a6943a0a716f742b12a7917d43))
+
+
+### Bug Fixes
+
+* keep the wav extension for names ending in a dot ([417c60c](https://github.com/choffmann/simple-fileupload/commit/417c60cb6ae94ebd49fbedfb87599b713b5c3cd5))
+* serve wav files as audio/wav so browsers play them ([37ad532](https://github.com/choffmann/simple-fileupload/commit/37ad53216b3bb8d429517a120df0b871a2249613))
+* tell the user how to recover when saving a recording fails ([9cc150e](https://github.com/choffmann/simple-fileupload/commit/9cc150ecc409673dafb014ea291948c40da07209))
+
 ## [1.1.2](https://github.com/choffmann/simple-fileupload/compare/v1.1.1...v1.1.2) (2026-12-03)
 
 
