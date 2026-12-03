@@ -588,6 +588,21 @@ func TestServedFilesCarryHardeningHeaders(t *testing.T) {
 	}
 }
 
+// Opening an audio or video file makes the browser wrap it in a synthetic
+// media document whose player refetches the file under the file's own CSP.
+func TestServedFilesStayPlayableAsMedia(t *testing.T) {
+	app := newTestApp(t)
+	mux := app.newMux()
+
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest("GET", "/alice/alte%20fotos/%C3%9Cbung%201.pdf", nil))
+
+	csp := rec.Header().Get("Content-Security-Policy")
+	if !strings.Contains(csp, "media-src 'self'") {
+		t.Errorf("got Content-Security-Policy %q, want it to allow media-src 'self'", csp)
+	}
+}
+
 func TestDirectoryListingIsNotLockedDown(t *testing.T) {
 	app := newTestApp(t)
 	mux := app.newMux()

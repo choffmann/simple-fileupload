@@ -285,9 +285,11 @@ func (app *App) browseHandler(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		// uploaded files come back from this origin, so html or svg would
-		// otherwise run as first party script against every visitor's session
+		// otherwise run as first party script against every visitor's session.
+		// media-src: browsers play a directly opened audio/video file through a
+		// synthetic player that refetches it under this very policy.
 		w.Header().Set("X-Content-Type-Options", "nosniff")
-		w.Header().Set("Content-Security-Policy", "default-src 'none'; form-action 'none'")
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; media-src 'self'; form-action 'none'")
 		http.ServeFile(w, r, fullPath)
 		return
 	}
