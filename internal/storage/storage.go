@@ -1,8 +1,10 @@
 package storage
 
 import (
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -59,42 +61,93 @@ func (s *Storage) EnsureUserDir(username string) error {
 }
 
 func (s *Storage) SaveFile(username, subpath string, file io.Reader, filename string) (string, error) {
-	dir, err := s.ResolvePath(username, subpath)
+	dir, cleanName, err := s.prepareTarget(username, subpath, filename)
 	if err != nil {
 		return "", err
+	}
+
+	f, err := os.Create(filepath.Join(dir, cleanName))
+	if err != nil {
+		return "", err
+	}
+	if err := writeAndClose(f, file); err != nil {
+		return "", err
+	}
+	return cleanName, nil
+}
+
+const maxNameCandidates = 1000
+
+// SaveNewFile never replaces an existing file: on a name clash it appends -2,
+// -3, ... before the extension and returns the name it actually stored.
+func (s *Storage) SaveNewFile(username, subpath string, file io.Reader, filename string) (string, error) {
+	dir, cleanName, err := s.prepareTarget(username, subpath, filename)
+	if err != nil {
+		return "", err
+	}
+
+	ext := filepath.Ext(cleanName)
+	base := strings.TrimSuffix(cleanName, ext)
+
+	for n := 1; n <= maxNameCandidates; n++ {
+		name := cleanName
+		if n > 1 {
+			name = fmt.Sprintf("%s-%d%s", base, n, ext)
+		}
+
+		// O_EXCL instead of a prior stat, so two concurrent saves cannot both
+		// claim the same name
+		f, err := os.OpenFile(filepath.Join(dir, name), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+		if errors.Is(err, fs.ErrExist) {
+			continue
+		}
+		if err != nil {
+			return "", err
+		}
+
+		if err := writeAndClose(f, file); err != nil {
+			_ = os.Remove(f.Name())
+			return "", err
+		}
+		return name, nil
+	}
+
+	return "", fmt.Errorf("no free name for %q", cleanName)
+}
+
+func (s *Storage) prepareTarget(username, subpath, filename string) (dir, cleanName string, err error) {
+	dir, err = s.ResolvePath(username, subpath)
+	if err != nil {
+		return "", "", err
 	}
 
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return "", err
+		return "", "", err
 	}
 
-	cleanName := sanitizeFilename(filename)
-	dst := filepath.Join(dir, cleanName)
+	cleanName = sanitizeFilename(filename)
 
 	userDir, err := s.userDir(username)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
-	if !strings.HasPrefix(dst, userDir+string(filepath.Separator)) {
-		return "", fmt.Errorf("invalid filename")
+	if !strings.HasPrefix(filepath.Join(dir, cleanName), userDir+string(filepath.Separator)) {
+		return "", "", fmt.Errorf("invalid filename")
 	}
 
-	f, err := os.Create(dst)
-	if err != nil {
-		return "", err
-	}
+	return dir, cleanName, nil
+}
+
+func writeAndClose(f *os.File, src io.Reader) error {
 	defer func() { _ = f.Close() }()
 
-	if _, err := io.Copy(f, file); err != nil {
-		return "", err
+	if _, err := io.Copy(f, src); err != nil {
+		return err
 	}
 	// close before returning success: a close error on a written file means the
 	// upload may never have reached the disk. the defer above only covers the
 	// error paths and swallows the second close.
-	if err := f.Close(); err != nil {
-		return "", err
-	}
-	return cleanName, nil
+	return f.Close()
 }
 
 func (s *Storage) ListDir(username, subpath string) ([]Entry, error) {

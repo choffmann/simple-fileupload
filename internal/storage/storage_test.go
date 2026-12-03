@@ -80,3 +80,46 @@ func TestUsernameCannotEscapeBaseDir(t *testing.T) {
 		}
 	}
 }
+
+func TestSaveNewFileNeverOverwrites(t *testing.T) {
+	s := New(t.TempDir())
+
+	var got []string
+	for _, content := range []string{"one", "two", "three"} {
+		name, err := s.SaveNewFile("alice", "", strings.NewReader(content), "talk.wav")
+		if err != nil {
+			t.Fatalf("SaveNewFile returned error: %v", err)
+		}
+		got = append(got, name)
+	}
+
+	want := []string{"talk.wav", "talk-2.wav", "talk-3.wav"}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("save %d stored %q, want %q", i+1, got[i], want[i])
+		}
+	}
+
+	data, err := os.ReadFile(filepath.Join(s.BaseDir, "alice", "talk.wav"))
+	if err != nil {
+		t.Fatalf("reading back the first file: %v", err)
+	}
+	if string(data) != "one" {
+		t.Errorf("first file was overwritten, content is %q", data)
+	}
+}
+
+func TestSaveNewFileSanitizesTheName(t *testing.T) {
+	s := New(t.TempDir())
+
+	got, err := s.SaveNewFile("alice", "", strings.NewReader("x"), "../evil.wav")
+	if err != nil {
+		t.Fatalf("SaveNewFile returned error: %v", err)
+	}
+	if got != "evil.wav" {
+		t.Fatalf("SaveNewFile stored %q, want %q", got, "evil.wav")
+	}
+	if _, err := os.Stat(filepath.Join(s.BaseDir, "alice", "evil.wav")); err != nil {
+		t.Errorf("file is not inside the user area: %v", err)
+	}
+}
