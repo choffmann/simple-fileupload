@@ -103,7 +103,9 @@ func TestRecordDoesNotOverwrite(t *testing.T) {
 	app := newTestApp(t)
 
 	first := wavBytes(1)
-	postRecording(t, app, aliceRecording("", "talk", first))
+	if rec := postRecording(t, app, aliceRecording("", "talk", first)); rec.Code != http.StatusSeeOther {
+		t.Fatalf("first recording got status %d, want %d", rec.Code, http.StatusSeeOther)
+	}
 	rec := postRecording(t, app, aliceRecording("", "talk", wavBytes(2)))
 
 	if got, want := rec.Header().Get("Location"), "/qr/alice/talk-2.wav"; got != want {
@@ -129,6 +131,8 @@ func TestRecordNormalizesTheName(t *testing.T) {
 		{" spaced ", "spaced.wav"},
 		{"../x", "x.wav"},
 		{"a/b", "b.wav"},
+		{"Lesson 4.", "Lesson 4.wav"},
+		{"Lesson 4..wav", "Lesson 4.wav"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -153,6 +157,9 @@ func TestRecordRejectsBadInput(t *testing.T) {
 	}{
 		{"empty name", aliceRecording("", "  ", wavBytes(1))},
 		{"only an extension", aliceRecording("", ".wav", wavBytes(1))},
+		{"only dots", aliceRecording("", "...", wavBytes(1))},
+		{"only a slash", aliceRecording("", "/", wavBytes(1))},
+		{"parent dir", aliceRecording("", "..", wavBytes(1))},
 		{"not a wav file", aliceRecording("", "doc", []byte("%PDF-1.4 not audio at all"))},
 		{"oversized body", aliceRecording("", "long", wavBytes(maxRecordBytes+1))},
 	}

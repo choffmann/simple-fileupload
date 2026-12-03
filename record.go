@@ -54,12 +54,16 @@ func (app *App) recordHandler(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/qr"+publicurl.Path(username, dirSubpath(dir)+stored), http.StatusSeeOther)
 }
 
+// recordingName reduces the name to a bare base before adding the extension:
+// storage strips "..", so "Lesson 4." + ".wav" would otherwise end up as "Lesson 4wav".
 func recordingName(raw string) string {
 	name := strings.TrimSpace(raw)
+	name = name[strings.LastIndexAny(name, `/\`)+1:]
 	if strings.HasSuffix(strings.ToLower(name), wavExt) {
 		name = name[:len(name)-len(wavExt)]
 	}
-	if strings.TrimSpace(name) == "" {
+	name = strings.Trim(name, ". ")
+	if name == "" {
 		return ""
 	}
 	return name + wavExt
