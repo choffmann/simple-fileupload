@@ -238,7 +238,8 @@
         // a TypeError here means the request never got an answer, e.g. no
         // network or an expired session bouncing to the identity provider
         var message = err && !(err instanceof TypeError) && err.message;
-        status.textContent = message || "Saving failed, please try again.";
+        status.textContent = message ||
+          "Saving failed. Check your connection, or sign in again in a new tab, then press Save again.";
         saveButton.disabled = false;
         discardButton.disabled = false;
       });
