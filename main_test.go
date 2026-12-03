@@ -594,6 +594,22 @@ func TestServedFilesCarryHardeningHeaders(t *testing.T) {
 	}
 }
 
+// Go before 1.26 has no builtin type for .wav and the scratch image ships no mime
+// tables, so the type was sniffed as audio/wave, which Chrome and Safari download.
+func TestWAVIsServedAsAudioWav(t *testing.T) {
+	app := newTestApp(t)
+	if err := os.WriteFile(filepath.Join(app.store.BaseDir, "alice", "talk.wav"), wavBytes(16), 0o644); err != nil {
+		t.Fatalf("WriteFile: %v", err)
+	}
+
+	rec := httptest.NewRecorder()
+	app.newMux().ServeHTTP(rec, httptest.NewRequest("GET", "/alice/talk.wav", nil))
+
+	if got := rec.Header().Get("Content-Type"); got != "audio/wav" {
+		t.Errorf("got Content-Type %q, want %q", got, "audio/wav")
+	}
+}
+
 // Opening an audio or video file makes the browser wrap it in a synthetic
 // media document whose player refetches the file under the file's own CSP.
 func TestServedFilesStayPlayableAsMedia(t *testing.T) {

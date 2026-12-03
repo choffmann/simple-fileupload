@@ -292,6 +292,11 @@ func (app *App) browseHandler(w http.ResponseWriter, r *http.Request) {
 		// synthetic player that refetches it under this very policy.
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Content-Security-Policy", "default-src 'none'; media-src 'self'; form-action 'none'")
+		// without a mime table (scratch image, Go < 1.26) .wav is sniffed as
+		// audio/wave, which Chrome and Safari download instead of playing
+		if strings.EqualFold(path.Ext(fullPath), ".wav") {
+			w.Header().Set("Content-Type", "audio/wav")
+		}
 		http.ServeFile(w, r, fullPath)
 		return
 	}
